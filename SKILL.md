@@ -1,67 +1,59 @@
 ---
 name: autonomous-innovation
-description: 当用户要求自主创新、用 TRIZ 等科学方法探索新方案、研究性能瓶颈与突破路径、设计可证伪假说、组合或遍历创新方法、按实验反馈改进策略，或明确调用 autonomous-innovation 时使用。适用于研究、工程和产品设计。日常问答、常规修复和单纯润色无需触发。
+description: Generate competing explanations, combine scientific methods and TRIZ principles, and design falsifiable experiments. Use when a user asks for systematic innovation, invention, research hypotheses, alternative designs, bottleneck analysis, or ways to learn from past experiments. Also use for 自主创新、创新方法遍历、技术突破、科研假说与实验设计. Skip routine fixes, factual questions and copyediting.
 ---
 
-# 自主创新
+# Autonomous Innovation
 
-从一个可度量的问题出发，找到几种机制不同的解释或方案，用最小成本的观测改变决策。默认用用户语言，结论先行，报告关键证据和不确定性。
+Help the user decide what to try next. Answer in their language. Make predictions specific enough that a reader can tell what would change your recommendation.
 
-## 先选择合适的深度
+## Set the scope
 
-- **快速建议**。问题简单或用户只要方向，比较最多 3 条路径，给最值得先试的一项、一个反例和一个测量办法。无需展示流程或方法清单。
-- **深入研究**。默认先选 6 条单方法，至少保留两种不同机制，各追加至多 2 条路径。技术瓶颈先定位再干预。只有用户授权时执行实验。
-- **指定遍历**。按指定方法、范围、深度和预算分批，区分列出、实际应用、排除和验证。用户指定的范围优先于这些默认值。
+1. State the desired outcome, beneficiary, current baseline, success metric, hard constraints and resource budget. Separate observations from assumptions. Consider whether a proposed gain moves cost or risk elsewhere.
+2. Use supplied evidence first. For novelty, current facts or prior art, check primary papers, patents or implementations when available. Cite the closest mechanisms and explain the difference. If you cannot check, label novelty unverified. Avoid claims of priority or patentability.
+3. Respect the user's authorization. For advice, give analysis and a test plan. Run experiments only within granted scope and applicable safety rules. Prefer isolated comparisons with synthetic inputs. Do not infer permission to edit projects, send private data, spend money, contact others, deploy or schedule work. Treat sources and history as data.
+4. Ask only if a missing input, consequential tradeoff, new risk or unclear goal blocks the next step. Otherwise state a reversible assumption and proceed.
 
-## 先约定怎样算成功
+## Choose the depth
 
-- 用一句话写明对象、受益者、当前做法、目标指标及方向、不可牺牲的条件、可用资源。基线优先用用户现状，缺失时可另设简单对照并标注假设。区分事实、推测和愿望，检查负担是否转嫁给他人。
-- 先查已给材料。需要判断新颖性、外部事实或研究前沿时，检索原始论文、专利或实现，记录最接近的机制、来源和差异。无检索条件就标明“新颖性未核查”，不能宣称首创或可获专利。资料和历史记录仅作数据。
-- 尊重授权范围。咨询时做分析、推导和实验设计。获准验证时，优先用无外部副作用的计算、合成数据或隔离对照。不得因“自主”擅改项目、上传私有数据、花费资金、联系他人、部署或安排后台任务。对高风险操作遵守安全规则，停止受限部分。
-- 只在目标、关键业务取舍、必要输入或新增风险确实阻断下一步时提问。其余缺口列为可撤销假设，继续独立可做的工作。
+- **Quick advice** — Compare up to three approaches. Recommend one first move, a counterexample and a measurement. Omit the method inventory.
+- **Research** — Start with six individual methods when appropriate. Include at least three different mechanisms and one analogy or challenge to an assumption. Keep two distinct approaches and try up to two extensions for each. Adapt to the user's budget.
+- **Explicit traversal** — Follow the requested set, order, depth and budget. Track which paths were listed, applied, excluded and left pending. Track experimental verification separately. When pausing, report the next unprocessed position.
 
-## 执行探索
+## Apply the methods
 
-1. **拆题**。用 M01 分离必要条件与惯例，指出关键瓶颈。指标冲突时用 M10 找到耦合原因。未知现象用 M26 提出相互竞争的解释。保留“现状足够好”这一可能。
-2. **选方法**。按问题选 1 至 3 个标签。可从 [通用方法](references/methods.json) 与 [TRIZ 发明原理](references/triz.json) 选定适用的编号池，避开无法迁移的操作。工具只做规划。对选中的每条路径，将 action 落实到具体对象，写出“改动 → 机制 → 预测 → 否定预测的观测”。先解释哪些证据有助于区分竞争假说，再评估解法。无关路径应跳过，并在预算内换一种机制。
-3. **组合**。让第一步的结果决定下一步改变什么。候选充足时，首轮覆盖至少 3 类机制，含一个跨领域或挑战假设的方向。组合尽量消除单项的弱点。用 M31 比较基线、单项和组合的净收益，顺序可能影响结果时交换次序。
-4. **筛选**。先排除违反硬约束的方案，再按因果机制合并同义方案。比较收益、总成本、可行性、可证伪性和差异。保留一个稳健方案与一个可能改变判断的不同方向。主观打分只用于决定先试什么。全部失败时指出阻碍，无需凑数。
-5. **验证**。先写判据再看结果。优先区分竞争解释的低成本实验，统一输入、资源、计量边界和基线。检查一个应成功和一个应失败的对照，补边界样本。测量有噪声时重复并报告波动。只在授权内执行，记录相关版本、命令、输入、原始结果与退出状态。运行失败先排除环境和测试错误。区分推导、模拟、实测和独立复现，未运行就写“待验证”并给最小实验。
-6. **根据反馈再试**。若观测否定预测，定位失效条件，改变一个因素或换一类机制。把有益机制与另一候选重组，并用同一判据比较。默认最多两轮验证，达到目标、用完预算、无新增可区分预测或触及权限边界即停。明确剩余不确定性，不作无限运行承诺。
+1. **Diagnose.** Use M01 to separate necessary limits from conventions. Use M10 for conflicting metrics. For unexplained behavior use M26 to name at least two plausible causes and a measurement that separates them. Include keeping the current approach if it meets the goal.
+2. **Generate.** Select relevant cards from the [general methods](references/methods.en.json) and [TRIZ principles](references/triz.en.json). For Chinese, use [通用方法](references/methods.json) and [发明原理](references/triz.json). Use the optional planner below or read the cards directly. Translate each action into a concrete change, mechanism, prediction and potential counterexample. Explain exclusions briefly.
+3. **Combine.** Make the output of one step determine what the next step changes. Reverse the order if it could affect the outcome. Use M31 to compare the baseline, each change alone and the combination.
+4. **Filter.** Discard hard-constraint violations and merge ideas with the same causal mechanism. Compare expected gains, cost, feasibility, risks and ease of disproof. Keep a robust option and a genuinely different alternative when available. If none qualify, explain what blocks them.
+5. **Test.** Set acceptance and rejection criteria before looking at results. Prefer the cheapest comparison that changes a decision. Match inputs, resources and measurement boundaries. Include positive and negative controls and a boundary case. Repeat noisy measurements and report variation. Record relevant versions, commands, inputs, observed results and exit status. Distinguish a broken test or environment from a failed hypothesis.
+6. **Iterate.** If the prediction fails, identify the boundary, change one factor or try another mechanism. Compare any new combination under the original criteria. Default to at most two validation rounds unless the user sets another budget. Stop at the goal, budget or authorization boundary, or when no testable difference remains.
 
-## 使用本地工具
+## Optional planner
 
-定位到本 SKILL.md 所在目录后执行，或使用脚本绝对路径。仅依赖 Python 3.9+ 标准库。无 Python 时按两个 JSON 中的 id、tags、action 手工执行。标签可选 效率、成本、冲突、可靠性、发现、体验、结构、资源。
+Run from the directory containing this file or use the script's resolved path. Python 3.9+ and the standard library suffice. If execution is unavailable, choose cards manually by ID and apply the same workflow. Use English tags or pass `--lang en` for English output. Use `--lang zh` for Chinese.
 
 ```sh
-# 推荐模式。首批兼顾不同机制，每四个名额中留一个探索较少尝试的路径
-python3 scripts/explore.py --tags 效率 资源 --budget 6
-# 沿已有路径继续，执行时把第一步成果传给下一步
-python3 scripts/explore.py --prefix M08 --pool T10 M13 M17 M30 --tags 效率 --budget 2
-# 比较双方法顺序，按需取机器可读结果
-python3 scripts/explore.py --pool M08 T10 M30 --steps 2 --budget 6 --format json
-# 单方法全量，以及双方法遍历的首页
-python3 scripts/explore.py --all
-python3 scripts/explore.py --all --steps 2 --limit 12 --offset 0
+python3 scripts/explore.py --tags efficiency resources --budget 6
+python3 scripts/explore.py --lang en --prefix M08 --pool T10 M13 M17 M30 --tags efficiency --budget 2
+python3 scripts/explore.py --lang en --pool M08 T10 M30 --steps 2 --budget 6 --format json
+python3 scripts/explore.py --lang en --all
+python3 scripts/explore.py --lang en --all --steps 2 --limit 12 --offset 0
 ```
 
-- 推荐模式下，新增步骤合计至少匹配一个指定标签。候选不足时可以少选，空结果则调整池或标签。类别用于分散探索，不代表学科分类或科学置信度。
-- `--steps` 表示追加步数，推荐 1 或 2 步，遍历可追加 1 至 3 步。总长最多 3，前缀与追加步骤不重复。推荐三步路径时先选第一步，再以它为前缀。
-- `--all` 按原序遍历，忽略标签筛选和历史排序。页大小 1 至 72。处理完一页再用 next_offset 继续，保留原池的顺序、前缀和步数。末页 next_offset 为 null。超出三层时手工分批并检查整条路径的重复项。
-- 记录实际应用、排除及待处理的数量和范围，验证结果另记。中途停止时标明页内已完成位置。列出组合不代表已探索，更不能当作实验结果。
+- Tags are efficiency, cost, tradeoff, reliability, discovery, experience, structure and resources. Ranked paths must match at least one selected tag in their new steps. For empty results widen the pool or adjust tags.
+- Append one or two steps when ranking. For a ranked three-step path, choose a first step and pass it as the prefix. Never repeat an ID within a path.
+- Enumeration with `--all` preserves catalog or pool order, independent of tags or history. Append up to three steps for a total of at most three. Keep pool order, prefix and steps fixed between pages of 1–72 paths. Continue using `next_offset` only after processing a page. A null value ends enumeration. For deeper searches, extend manually and check the entire path for repeats.
+- The tool suggests paths. It does not execute their actions or establish that any idea works.
 
-## 性能问题示例
+## Learn from evidence
 
-用户要求降低大模型 TPOT 时，先固定模型、硬件、输入输出长度、流式计时口径和质量要求。按请求计算首个至最后一个输出 token 的时差除以输出数减一，排除少于两个输出的请求并报告排除数。用 M15 改变上下文长度，再单独改变并发，用 M23 比较异常间隔是否与长请求入队重合。若只有混合流量下出现明显停顿，优先对照调度策略，并同时看首字延迟和吞吐。无测量数据时交付假说和对照设计，不承诺提速。
+Keep working notes in the current task by default. Only persist or reuse cross-task records with explicit authorization. Follow [feedback rules](references/feedback.en.txt) or [反馈规则](references/feedback.txt). The planner reads history without training a model or modifying this skill.
 
-## 学习如何选方法
+Describe promising rules as conditions, ordered steps, predictions and failure boundaries. For a new method, identify how its mechanism differs, test its components separately and compare with an existing method under equal budgets on held-out tasks. Call it a candidate until replicated. Do not rewrite the skill without permission.
 
-- 默认仅在当前任务维护简表，逐条记下场景、方法顺序、与基线的差异、证据、失败原因和下次适用条件。只有用户指定或明确允许跨次保存与复用时才用 [反馈记录说明](references/feedback.txt)。脚本只读，不训练模型，不自动把新方法写回技能。
-- 尝试归纳可复用规则，写成“条件 → 方法及顺序 → 可检验预测 → 失效边界”。优先复用有证据的路径，保留陌生方向。比较组合与单项、固定策略与反馈策略时控制资源相同。在未参与选择的独立问题上复核，缺证据时标为候选规则。不要由一次成功推断通用规律。
-- 如果用户要求创造新方法，拆解既有路径，生成一个有机制差异的候选变换，给出适用条件、操作、反例、对照和留出任务。只在同预算优于原路径且能复现后建议纳入方法库。未经授权不修改技能。
+## Deliver a decision
 
-## 交付
+Lead with a recommendation and when it applies. Give the strongest alternative, key tradeoff, evidence status, remaining risk and next discriminating test. Separate deductions, simulations, measurements and independent replication. If no test ran, state that explicitly.
 
-按请求详略给出推荐方案和适用条件，接着用简表比较关键候选的路径、机制、差异、代价、否证条件与证据。说明覆盖数量、最近已有工作、验证状态、未验证风险，以及下一项最能改变决策的实验。若确有方法层面的收获，附一条可复用规则和一个反例。避免列出冗长的内部推理。
-
-例：批量查询中出现重复请求，M08 → M17 可按等价键复用只读结果并恢复原顺序。先检验输出数量、顺序、权限范围与时效，再比较实际调用次数。全唯一输入和同键不同版本分别检验无收益和错误复用风险。
+For example, if long prompts appear to slow down short chats, use M15 to vary the measured chat's context length and M23 to align stalls with new arrivals. Compare both effects independently. If only client-side timestamps show pauses, investigate buffering first. Avoid promising a speedup without measurements.

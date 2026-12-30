@@ -1,4 +1,4 @@
-"""按目标和验证记录规划创新路径。只读，不会执行实验或写入历史。"""
+"""Plan research paths using goals and prior evidence. Runs offline and reads history only."""
 import argparse
 import json
 import math
@@ -10,7 +10,22 @@ from pathlib import Path
 LIBRARY = Path(__file__).resolve().parents[1] / "references"
 TAGS = "效率 成本 冲突 可靠性 发现 体验 结构 资源".split()
 
-# 以主要作用分组，避免同一变换的不同叫法挤占首次探索名额。
+EN_TAGS = dict(zip(TAGS, (
+    "efficiency", "cost", "tradeoff", "reliability",
+    "discovery", "experience", "structure", "resources",
+)))
+TAG_ALIASES = {en: zh for zh, en in EN_TAGS.items()}
+EN_FAMILIES = {
+    "建模与假设": "Models and assumptions",
+    "类比与反转": "Analogy and reversal",
+    "结构与接口": "Structure and interfaces",
+    "资源与替代": "Resources and substitution",
+    "时空与调节": "Time, space and control",
+    "观测与验证": "Observation and testing",
+    "材料与环境": "Materials and environment",
+}
+
+# Diversify early choices by the primary mechanism behind each method.
 FAMILIES = {
     "建模与假设": "M01 M09 M10 M11 M15 M19 M22 M26 M27",
     "类比与反转": "M02 M03 M04 M12 M21 T13 T22",
@@ -27,22 +42,22 @@ def catalog():
     for name, codes in FAMILIES.items():
         for code in codes.split():
             if code in family:
-                raise ValueError(f"{code} 重复分组")
+                raise ValueError(f"{code} appears in multiple families")
             family[code] = name
     methods = {}
     for filename, group, size in (("methods", "M", 32), ("triz", "T", 40)):
         items = json.loads((LIBRARY / (filename + ".json")).read_text(encoding="utf-8"))
         if [m["id"] for m in items] != [f"{group}{n:02}" for n in range(1, size + 1)]:
-            raise ValueError(f"{filename} 编号不完整或顺序错误")
+            raise ValueError(f"{filename} has missing or unordered method IDs")
         for m in items:
             if (not all(isinstance(m[k], str) and m[k].strip() for k in ("name", "action"))
                     or not isinstance(m["tags"], list) or not m["tags"]
                     or set(m["tags"]).difference(TAGS)
                     or len(m["tags"]) != len(set(m["tags"]))):
-                raise ValueError(f'{m["id"]} 缺少说明或标签错误')
+                raise ValueError(f'{m["id"]} has invalid metadata')
             methods[m["id"]] = {**m, "family": family[m["id"]]}
     if set(family) != set(methods):
-        raise ValueError("分组与方法库不一致")
+        raise ValueError("Family assignments and catalog IDs differ")
     return methods
 
 
@@ -65,17 +80,17 @@ def read_history(filename, context, methods):
             try:
                 entry = json.loads(line)
             except ValueError:
-                raise ValueError(f"历史第 {n} 行 JSON 无效") from None
+                raise ValueError(f"Invalid JSON on history line {n}") from None
             if (not isinstance(entry, dict)
                     or not valid_path(entry.get("path"), methods)
                     or not all(isinstance(entry.get(k), str) and entry[k].strip()
                                for k in ("case", "context", "evidence"))
                     or entry.get("outcome") not in ("pass", "fail", "inconclusive")):
-                raise ValueError(f"历史第 {n} 行缺字段、证据或有效路径/结果")
+                raise ValueError(f"Invalid fields, path, evidence or outcome on history line {n}")
             path = tuple(entry["path"])
             key = (entry["context"], entry["case"], path)
             if key in seen:
-                raise ValueError(f"历史第 {n} 行重复计入同一案例和路径")
+                raise ValueError(f"Duplicate case and path on history line {n}")
             seen.add(key)
             if context == entry["context"] and entry["outcome"] != "inconclusive":
                 stats[path][entry["outcome"]] += 1
@@ -83,7 +98,7 @@ def read_history(filename, context, methods):
 
 
 def ranked(paths, methods, args):
-    """按相关性和历史排序，先覆盖新机制，每四条给探索留一个位置。"""
+    """Rank by relevance and evidence, reserving every fourth pick for exploration."""
     rng = random.Random(args.seed)
     pool = []
     for row in paths:
@@ -119,14 +134,14 @@ def plan(args, methods, stats):
     prefix = tuple(args.prefix)
     pool = [i for i in (args.pool or methods) if i not in prefix]
     if len(pool) < args.steps:
-        raise ValueError("可用方法不足，请扩大范围或减少追加步数")
+        raise ValueError("Expand the pool or reduce the number of steps")
     total = math.perm(len(pool), args.steps)
     tails = permutations(pool, args.steps)
     offset = args.offset or 0
     resume = None
     if args.all:
         if offset >= total:
-            raise ValueError(f"--offset 必须小于候选总数 {total}")
+            raise ValueError(f"--offset must be below {total}")
         end = min(total, offset + (args.limit or 72))
         tails = islice(tails, offset, end)
         resume = end if end < total else None
@@ -152,63 +167,93 @@ def plan(args, methods, stats):
     }
 
 
+def english_output(result):
+    """Localize after selection so language never changes scoring or page order."""
+    titles = {"匹配": "match", "探索": "explore", "遍历": "enumerate"}
+    for row in result["paths"]:
+        row["kind"] = titles[row["kind"]]
+        row["matched_tags"] = [EN_TAGS[t] for t in row["matched_tags"]]
+    for prefix, filename in (("M", "methods.en.json"), ("T", "triz.en.json")):
+        selected = [i for i in result["methods"] if i.startswith(prefix)]
+        if not selected:
+            continue
+        words = json.loads((LIBRARY / filename).read_text(encoding="utf-8"))
+        for i in selected:
+            method = result["methods"][i]
+            method.update(name=words[i]["name"], action=words[i]["action"],
+                          family=EN_FAMILIES[method["family"]],
+                          tags=[EN_TAGS[t] for t in method["tags"]])
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, allow_abbrev=False)
-    parser.add_argument("--tags", nargs="+", choices=TAGS, default=[], help="匹配任一目标标签")
-    parser.add_argument("--pool", nargs="+", help="限制可追加的方法编号")
-    parser.add_argument("--prefix", nargs="+", default=[], help="保留已执行的有序前缀")
-    parser.add_argument("--steps", type=int, choices=(1, 2, 3), default=1, help="本次追加步数")
+    parser.add_argument("--lang", choices=("en", "zh"), help="Output language (English tags select en, otherwise zh)")
+    parser.add_argument("--tags", nargs="+", choices=[*TAG_ALIASES, *TAGS], default=[],
+                        metavar="TAG", help="Match any tag in English or Chinese. " + ", ".join(TAG_ALIASES))
+    parser.add_argument("--pool", nargs="+", help="Restrict new steps to these method IDs")
+    parser.add_argument("--prefix", nargs="+", default=[], help="Keep these IDs as the first steps")
+    parser.add_argument("--steps", type=int, choices=(1, 2, 3), default=1, help="Number of steps to append")
     limit = parser.add_mutually_exclusive_group()
-    limit.add_argument("--budget", type=int, default=8, help="最多推荐几条，默认 8，上限 72")
-    limit.add_argument("--all", action="store_true", help="按库或池的原序遍历，标签只标注不筛选")
-    parser.add_argument("--offset", type=int, help="遍历起点，从 0 开始")
-    parser.add_argument("--limit", type=int, help="遍历页大小，默认 72，上限 72")
-    parser.add_argument("--seed", type=int, default=42, help="排序平局时的随机种子")
-    parser.add_argument("--history", type=Path, help="已核验历史记录 JSONL")
-    parser.add_argument("--context", help="只使用该可比场景下的历史")
+    limit.add_argument("--budget", type=int, default=8, help="Max suggestions (default 8, up to 72)")
+    limit.add_argument("--all", action="store_true", help="Enumerate in pool order, using tags only as annotations")
+    parser.add_argument("--offset", type=int, help="Zero-based start for --all")
+    parser.add_argument("--limit", type=int, help="Page size for --all (default and maximum 72)")
+    parser.add_argument("--seed", type=int, default=42, help="Seed for breaking ties")
+    parser.add_argument("--history", type=Path, help="Verified history in JSONL")
+    parser.add_argument("--context", help="Count outcomes only from this exact context")
     parser.add_argument("--format", choices=("text", "json"), default="text")
     args = parser.parse_args()
+    if args.lang is None:
+        args.lang = "en" if any(t in TAG_ALIASES for t in args.tags) else "zh"
+    args.tags = [TAG_ALIASES.get(t, t) for t in args.tags]
     if args.steps == 3 and not args.all:
-        parser.error("三步请指定 --all 分页遍历，或用 --prefix 固定第一步后追加两步")
+        parser.error("For three steps, use --all or fix step one with --prefix and append two")
     if not args.all and (args.limit is not None or args.offset is not None):
-        parser.error("--offset 和 --limit 仅用于 --all 遍历")
+        parser.error("--offset and --limit require --all")
     if args.offset is not None and args.offset < 0:
-        parser.error("--offset 不得为负数")
+        parser.error("--offset must be nonnegative")
     if not 1 <= args.budget <= 72 or (args.limit is not None and not 1 <= args.limit <= 72):
-        parser.error("--budget 和 --limit 范围为 1..72")
+        parser.error("--budget and --limit must be in 1..72")
     if ((args.history is None) != (args.context is None)
             or (args.context is not None and not args.context.strip())):
-        parser.error("--history 和非空 --context 必须配对")
+        parser.error("Use --history with a nonempty --context")
     try:
         methods = catalog()
         if args.pool and (set(args.pool).difference(methods)
                           or len(set(args.pool)) != len(args.pool)):
-            raise ValueError("--pool 含未知或重复编号")
+            raise ValueError("Unknown or duplicate method in --pool")
         if args.prefix and (not valid_path(args.prefix, methods)
                             or len(args.prefix) + args.steps > 3):
-            raise ValueError("前缀必须为不同的已知编号，路径总长最多为 3")
+            raise ValueError("Use distinct, known prefix IDs and at most three steps in total")
         stats = read_history(args.history, args.context, methods)
         result = plan(args, methods, stats)
+        if args.lang == "en":
+            english_output(result)
     except (ValueError, OSError, KeyError, TypeError) as error:
         parser.error(str(error))
 
     if args.format == "json":
         print(json.dumps(result, ensure_ascii=False))
         return
+    en = args.lang == "en"
     if not result["paths"]:
-        print("没有命中目标的新增步骤，请扩大 --pool 或调整 --tags。")
+        print("No matches. Expand --pool or adjust --tags." if en else
+              "没有命中目标的新增步骤，请扩大 --pool 或调整 --tags。")
         return
     for row in result["paths"]:
         c = row["history"]
-        tags = "、".join(row["matched_tags"]) or "—"
-        print(f'{" → ".join(row["ids"])} | {row["kind"]} | 历史通过 {c["pass"]} '
-              f'未通过 {c["fail"]} | 命中 {tags}')
+        tags = (", " if en else "、").join(row["matched_tags"]) or "—"
+        summary = (f'Pass {c["pass"]} Fail {c["fail"]} | Tags {tags}' if en else
+                   f'历史通过 {c["pass"]} 未通过 {c["fail"]} | 命中 {tags}')
+        print(f'{" → ".join(row["ids"])} | {row["kind"]} | {summary}')
     if args.all:
         start = result["offset"]
-        print(f'本页 {start + 1}–{start + len(result["paths"])} / {result["total"]}')
+        label = "Showing" if en else "本页"
+        print(f'{label} {start + 1}–{start + len(result["paths"])} / {result["total"]}')
         if result["next_offset"] is not None:
-            print(f'其余参数不变，下一页用 --offset {result["next_offset"]}')
-    print("操作提示（候选路径尚待执行）")
+            hint = "Continue with" if en else "其余参数不变，下一页用"
+            print(f'{hint} --offset {result["next_offset"]}')
+    print("Actions to try (unverified)" if en else "操作提示（候选路径尚待执行）")
     for i, m in result["methods"].items():
         print(f'{i} {m["name"]} · {m["family"]} · {m["action"]}')
 

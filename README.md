@@ -1,63 +1,109 @@
-# 自主创新 · Autonomous Innovation
+![Autonomous Innovation — an agent skill with 72 methods. Turn a hunch into a testable hypothesis.](assets/cover.png)
 
-一套让 AI 助手从多个角度提出方案、设计对照并根据结果修正判断的 [Skill](SKILL.md)。适用于技术研究、产品设计和工程优化。内置 32 种通用方法、40 条 TRIZ 发明原理和一个只依赖 Python 标准库的路径规划工具。
+<p align="center">
+  <a href="#quick-start"><b>Quick start</b></a> &nbsp; · &nbsp;
+  <a href="#worked-example">Worked example</a> &nbsp; · &nbsp;
+  <a href="#method-library">Method library</a> &nbsp; · &nbsp;
+  <a href="SKILL.md">Skill instructions</a> &nbsp; · &nbsp;
+  <a href="README.zh-CN.md">简体中文</a>
+</p>
 
-> 一个好起点是问「什么观测会让我放弃这个方案？」。本技能要求每个候选方案都给出能检验它的证据，并区分推测、模拟和实测。
+**Autonomous Innovation** helps an AI agent compare competing explanations, design a small experiment, and tell you what evidence would change its recommendation.
 
-## 安装与使用
+Start with a question like *“Why do short chats stall when someone submits a long prompt?”* Get a test plan that separates the cost of a long context from the cost of sharing a busy server.
 
-在 macOS 或 Linux 上将仓库克隆到 WisCode 的个人技能目录。若已有同名技能，先检查本地修改，避免覆盖。
+## Quick start
+
+Clone the repository into a directory named `autonomous-innovation`.
 
 ```sh
-git clone https://github.com/Yunboxun/autonomous-innovation.git \
-  "${WISCODE_USER_DATA_DIR:-$HOME/.wiscode}/codex-agents/skills/autonomous-innovation"
+git clone https://github.com/Yunboxun/autonomous-innovation.git
+cd autonomous-innovation
 ```
 
-在新会话中按名称调用，或让支持 Skill 的助手读取本仓库的 `SKILL.md`。可以直接使用下面的提示。
+**With an [Agent Skills](https://agentskills.io/specification) client**, place the whole folder in a skill directory your client supports. Keep [SKILL.md](SKILL.md), [references/](references/) and [scripts/](scripts/) together. Skill discovery and invocation vary by client.
 
-> 使用 autonomous-innovation，研究如何降低大模型输出每个 token 的平均耗时 TPOT。在模型质量和硬件预算不变的条件下，比较三种机制。先给能区分瓶颈的最小实验，不修改服务配置。
+**With a file-reading assistant**, open the cloned folder and paste this prompt. The assistant can work directly from the method cards without running Python.
 
-## 从问题到实验
+```text
+Read SKILL.md and use autonomous-innovation.
+Short chats stall when a long prompt arrives. We have a fixed GPU budget
+and cannot change the model. Compare two possible causes, then design
+one experiment that could distinguish them. Plan only.
+```
 
-假设只知道生成变慢，暂时没有测量记录。以下是示例研究计划，所有候选都待验证。
+**In a terminal**, use the optional offline planner with Python 3.9+ and the standard library.
 
-| 假说与方法 | 先做的对照 | 什么结果会降低该方向的优先级 |
+```sh
+python3 scripts/explore.py --lang en --pool M15 M23 M26 T05 T23 --tags efficiency reliability --budget 3
+```
+
+The planner returns method IDs and actions. The agent applies them to the question. Run experiments only with permission.
+
+## Worked example
+
+**The decision** &nbsp; Should we change how the server schedules incoming prompts or investigate the cost of reading a long context?
+
+First, separate two lengths that are easy to confuse. One belongs to the chat we measure. The other belongs to a new request arriving while that chat is generating tokens.
+
+| Method | Change one thing | Evidence that would shift the decision |
 | --- | --- | --- |
-| M15 尺度变换。历史上下文读取拖慢解码 | 同一并发与输出长度下改变输入长度，记录 TPOT 和注意力耗时 | 长短输入的注意力耗时和 TPOT 差异都在测量波动内 |
-| M23 异常分析。长请求到达干扰了正在解码的请求 | 比较稳定解码与混合负载，核对输出停顿和预填充的时间线 | 异常间隔与预填充没有稳定关联 |
-| T23 反馈。固定投机长度带来过多无效验证 | 仅在已启用投机解码的服务上，对比固定长度和按近期接受率调节长度 | 接受率改善，但每个有效 token 的总耗时没有降低 |
+| **M15** · Scaling analysis | Vary the measured chat’s context length on an otherwise idle server. | If token intervals rise with context length even in isolation, profile attention and cache traffic. |
+| **M23** · Anomaly analysis | Keep the measured chat fixed. Introduce a long prompt at a known time. | If stalls cluster around the new prompt’s prefill, investigate how the scheduler shares compute. |
+| **M26** · Competing hypotheses | Cross short and long contexts with and without a new arrival. | If both matter, measure how much the arrival penalty changes with context length before choosing a fix. |
 
-固定模型、硬件、精度、采样与计时边界，每次只改一个因素。按请求计算 `TPOT = (最后一个输出时间 - 首个输出时间) / (输出 token 数 - 1)`，只纳入输出数至少为 2 的请求。比较 P50、P95，同时检查首个 token 延迟、吞吐和任务质量。如果流式接口合并输出块，不能用块数代替 token 数。
+**First experiment** &nbsp; Repeat the four conditions in randomized order. Fix the model, hardware, sampling settings and output length. Record the longest gap between tokens for each chat alongside average time per output token (TPOT). Check that the client streams individual tokens before interpreting the gaps.
 
-## 单独运行规划工具
+**What would change the recommendation?** If the server shows smooth token timing while the client stalls, inspect buffering before changing the model. This is an illustrative test plan. No speedup has been measured.
 
-在仓库根目录使用 Python 3.9 或更高版本。脚本离线运行，仅输出方法、操作提示和历史计数。助手负责将方法用于实际问题，实验须另行授权。
+## Method library
+
+| Collection | Methods | A question to ask |
+| --- | ---: | --- |
+| [Scientific and design methods](references/methods.en.json) | 32 | **M11** · Which assumption could we change to make two explanations predict different outcomes? |
+| [TRIZ inventive principles](references/triz.en.json) | 40 | **T10** · Which work can move earlier, and how much of it might go unused? |
+
+The planner groups the cards into seven families to encourage different approaches. You can chain methods by feeding the result of one into the next. For example, use **M15** to find the load at which a slowdown begins, then **M30** to look for a case that breaks that pattern.
+
+## Planner reference
+
+<details>
+<summary><strong>Rank candidates, extend a path, or enumerate combinations</strong></summary>
 
 ```sh
-# 按目标推荐，前三个位置尽可能覆盖不同机制
-python3 scripts/explore.py --pool M01 M15 M17 M23 M26 M31 T05 T10 T15 T23 --tags 效率 资源 可靠性 --budget 6
+# Find a few ways to reduce cost without sacrificing reliability
+python3 scripts/explore.py --tags cost reliability --budget 4
 
-# 以尺度变换为前缀，在同一问题上选择后续方法
-python3 scripts/explore.py --prefix M15 --pool M17 M31 T05 T15 --tags 效率 资源 --budget 2
+# Keep M15 as the first step and rank two possible continuations
+python3 scripts/explore.py --lang en --prefix M15 --pool M30 M23 --budget 2
 
-# 按顺序列出三个方法的两两排列，首批展示 3 条
-python3 scripts/explore.py --all --pool M01 M15 M31 --steps 2 --limit 3
-
-# 保持池和步数不变，读取第二页并输出 JSON
-python3 scripts/explore.py --all --pool M01 M15 M31 --steps 2 --limit 3 --offset 3 --format json
+# Enumerate ordered pairs in pages and produce machine-readable output
+python3 scripts/explore.py --lang en --all --pool M15 M23 M30 --steps 2 --limit 3 --format json
 ```
 
-- **推荐**　可选任意目标标签（效率、成本、冲突、可靠性、发现、体验、结构、资源）。指定后每条路径的新增步骤合计至少匹配一个。候选不足就少推荐。`--budget` 默认 8，上限 72。每第四个位置优先探索未验证的路径。用 `--seed` 固定平局顺序。
-- **遍历**　`--all` 保持方法库或指定池的顺序，标签只作提示。页大小默认 72。全库追加 1、2、3 步分别有 72、5,112、357,840 条无重复编号的有序路径。路径包含前缀时总长仍不超过 3，三步推荐请先固定第一步。分页只列候选。
-- **JSON**　`total` 是筛选前的路径空间大小，`paths` 是本次结果，通过 `ids` 在 `methods` 中查阅动作。`next_offset` 是下一页起点，末页和推荐模式返回 `null`。
-- **反馈**　仅在明确允许时读取外部 JSONL。参阅[记录约定与排序规则](references/feedback.txt)。不要将真实实验记录放在公开仓库。脚本不保存记录，不训练模型，匹配分数不能代表成功概率。
+| Option | Behavior |
+| --- | --- |
+| `--lang en` or `--lang zh` | Select English or Chinese output. English tags select English automatically. Untagged calls keep the original Chinese default. |
+| `--tags` | Choose from `efficiency`, `cost`, `tradeoff`, `reliability`, `discovery`, `experience`, `structure`, `resources`. A ranked path must match at least one requested tag in its new steps. |
+| `--pool` and `--prefix` | Restrict future choices and keep an ordered starting sequence. A method can appear only once per path. |
+| `--budget` and `--seed` | Rank up to 72 paths. Defaults are 8 suggestions and seed 42. Every fourth pick favors paths without conclusive outcomes. |
+| `--all` | Enumerate in catalog or pool order. Tags annotate the result without filtering it. |
+| `--steps` | Append one or two steps when ranking, up to three when enumerating. Maximum total length is three. |
+| `--limit` and `--offset` | Read up to 72 paths per page. Resume with the returned `next_offset` and the same pool, order, prefix and step count. |
 
-## 维护
+A full three-step traversal contains **357,840** ordered paths. In JSON, `total` counts the space before filtering, `paths` holds this batch, and `methods` maps IDs to cards. A null `next_offset` marks the final page or a ranked result. Enumerating paths does not test them.
 
-[通用方法](references/methods.json) · [TRIZ 原理](references/triz.json) · [规划脚本](scripts/explore.py) · [回归测试](tests/test_explore.py)
+</details>
+
+<details>
+<summary><strong>Reuse evidence and run the tests</strong></summary>
+
+[Feedback records](references/feedback.en.txt) are optional. Keep private history outside the repository. The planner reads user-approved JSONL and counts outcomes for the same context and ordered path. It never updates model weights or writes history.
 
 ```sh
 python3 -B -m unittest discover -s tests -v
 ```
 
-TRIZ 的原理编号与含义可对照 [TRIZ 40 原理表](https://www.triz40.com/aff_Principles_TRIZ.php)。方法的中文操作提示和用于分散探索的七类分组为本项目的实现。
+</details>
+
+The TRIZ cards follow the numbering of the [40 inventive principles](https://www.triz40.com/aff_Principles_TRIZ.php). The action prompts and seven families are specific to this project.
